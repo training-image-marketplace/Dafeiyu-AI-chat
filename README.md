@@ -151,6 +151,10 @@ SERVER_PORT=8891 python3 backend-python/server.py
 
 留空的项会回退到后端环境变量默认值。这些值随每次 `/api/chat` 请求发送，后端优先使用页面传入的值。
 
+![AI 模型设置](docs/ai-model-settings.png)
+
+> 设置面板示例：图中服务地址与 API Key 已打码。设置只保存在当前浏览器 localStorage，不会写入仓库。
+
 ## 接口
 
 `POST /api/chat`，请求体 `{ "messages": [{ "role": "user"|"assistant", "content": "..." }] }`。除 `messages` 外，还可携带可选字段 `api_key`、`model`、`ark_base_url`（来自页面设置；留空则回退到服务端环境变量默认值）。服务端在头部拼上 `persona.txt` 作为 system，调用方舟 `/chat/completions`（`stream: true`），以 SSE 逐段返回：
