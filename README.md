@@ -1,6 +1,8 @@
 # 大肥鱼AI 对讲 · Dafeiyu-AI-Chat
 
-大肥鱼AI 对讲（目录 `Dafeiyu-AI-Chat`）是从 `live_voice_call`（火山方舟语音通话 demo）改造而来的网页对话项目，现作为「大肥鱼 / 鲸鱼娘」实训项目的网页镜像。角色为社区二创的**蓝色大肥鱼 / 鲸鱼娘**，人设来自 `backend/persona.txt`；支持文字与浏览器语音输入、可选朗读。后端提供 **Go** 与 **Python** 两个独立实现（`backend/`、`backend-python/`），接口一致。**非 DeepSeek 官方项目。**
+大肥鱼AI 对讲（目录 `Dafeiyu-AI-chat`）是从 `live_voice_call`（火山方舟语音通话 demo）改造而来的网页对话项目，现作为「大肥鱼 / 鲸鱼娘」实训项目的网页镜像。角色为社区二创的**蓝色大肥鱼 / 鲸鱼娘**，人设来自 `backend/persona.txt`；支持文字与浏览器语音输入、可选朗读。后端提供 **Go** 与 **Python** 两个独立实现（`backend/`、`backend-python/`），接口一致。**非 DeepSeek 官方项目。**
+
+本镜像定位为**纯课程练习**：不实现 `/internal/switches`，不需要在平台登记为 SUT，也不接平台的缺陷/菜单开关。
 
 ## 目录
 
@@ -11,6 +13,7 @@
 | `frontend/` | Modern.js 2.60 + React 18 + TS + Tailwind；聊天界面 + 语音输入 / 朗读 |
 | `backend/persona.txt` | 大肥鱼 / 鲸鱼娘系统提示词，`//go:embed` 注入 |
 | `frontend/src/assets/whale/` | 鲸鱼娘头像素材（Apache-2.0，来源与署名见 `THIRD_PARTY_NOTICES.md`） |
+| `LICENSE` | 项目代码 MIT 许可 |
 | `THIRD_PARTY_NOTICES.md` | 第三方素材来源、许可与社区二创声明 |
 | `Dockerfile` | Go 版多阶段构建：Node 前端 → Go 后端 → Alpine 运行镜像 |
 | `docker-compose.yml` | Go 版一键构建/运行 |
@@ -20,12 +23,15 @@
 
 ## 运行
 
-先构建前端（已构建过）：
+先安装并构建前端（需要 Node 22；仓库带 `pnpm-lock.yaml`，Docker 构建也用 pnpm）：
 
 ```shell
 cd frontend
-npm run build
+pnpm install
+pnpm run build
 ```
+
+不用 pnpm 时也可以 `npm install && npm run build`，但依赖版本以 pnpm 锁文件为准。
 
 启动后端（单端口同时提供页面和 API）：
 
@@ -59,7 +65,8 @@ SERVER_HOST=0.0.0.0 TLS_CERT_FILE=cert.pem TLS_KEY_FILE=key.pem ./dafeiyu-ai-cha
 
 ```shell
 cd frontend
-npm run dev        # http://localhost:8080
+pnpm install
+pnpm run dev        # http://localhost:8080
 ```
 
 前端 `src/config.ts` 的默认服务地址 `DEFAULT_SETTINGS.apiBase` 为空，表示与当前页面同源（跨设备/局域网访问时自动用当前页面地址）。使用 `npm run dev` 时，请在页面设置里把服务地址填成 `http://localhost:8890`。后端 CORS 放行 `CORS_ORIGIN`（默认 `http://localhost:8080`）。
@@ -98,7 +105,7 @@ docker run -d --name dafeiyu-ai-chat -p 8890:8890 \
 ```
 
 - 镜像内已设置 `SERVER_HOST=0.0.0.0`、`STATIC_DIR=/app/frontend/dist`；页面设置里服务地址留空（同源）即可。
-- 开源声明随镜像发布：`/THIRD_PARTY_NOTICES.md`、`/licenses/Apache-2.0.txt`。
+- 开源声明随镜像发布：`/LICENSE`、`/THIRD_PARTY_NOTICES.md`、`/licenses/Apache-2.0.txt`。
 - Apple Silicon 本地运行 amd64 镜像会有 emulation 警告；需要原生 arm64 时改用 `--platform linux/arm64` 重新构建。
 - 没有 buildx 时可直接 `docker build -t dafeiyu-ai-chat:whale .`；需要分发镜像时用 `docker save -o dafeiyu-ai-chat-whale.tar dafeiyu-ai-chat:whale`，对方 `docker load -i dafeiyu-ai-chat-whale.tar`。
 
@@ -151,6 +158,9 @@ SERVER_PORT=8891 python3 backend-python/server.py
 
 留空的项会回退到后端环境变量默认值。这些值随每次 `/api/chat` 请求发送，后端优先使用页面传入的值。
 
+> 安全约束：**自定义网关地址时必须同时填写自己的 API Key**，否则后端拒绝请求，
+> 避免把服务端环境变量里的 Key 发到请求方指定的地址。公开演示时不要配置共享 Key。
+
 ![AI 模型设置](docs/ai-model-settings.png)
 
 > 设置面板示例：图中服务地址与 API Key 已打码。设置只保存在当前浏览器 localStorage，不会写入仓库。
@@ -179,4 +189,12 @@ data: [DONE]
 
 - 前端：录音（recorder-core）、音频播放（AudioContext）、WebSocket 二进制协议、`Tel` / `Panel` / `AudioChatProvider` / `AudioChatServiceProvider`、voice_bot_service；语音输入/朗读改用浏览器 Web Speech API，未引入录音库。
 - 后端：原项目 Python（arkitect）websocket 服务、Go 语音版（ASR/TTS 模拟、WS 协议）、`sauc_go` ASR demo；现在的 `backend-python/` 是新增的独立 HTTP/SSE 后端，不是原服务。
-- 原 `live_voice_call/` 目录原样保留，未改动。
+- 原 `live_voice_call/` 目录未在本仓库保留。
+
+## 许可
+
+- 本仓库代码以 MIT 许可发布，见 [LICENSE](LICENSE)。
+- 项目最初从 `live_voice_call`（火山方舟语音通话 demo）改造而来；当前仓库中带上游版权头的
+  模板文件已重写或移除。若发现遗漏的上游代码，请按上游许可处理并联系维护者。
+- 第三方素材（鲸鱼娘精灵图等）的来源与许可见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
+  与 [licenses/Apache-2.0.txt](licenses/Apache-2.0.txt)。

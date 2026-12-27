@@ -160,9 +160,11 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_error(400, "messages is empty")
             return
 
-        api_key = pick_string(payload.get("api_key"), ARK_API_KEY)
+        requested_key = pick_string(payload.get("api_key"), "")
+        requested_base = pick_string(payload.get("ark_base_url"), "")
+        api_key = requested_key or ARK_API_KEY
         model = pick_string(payload.get("model"), LLM_ENDPOINT_ID)
-        ark_base_url = pick_string(payload.get("ark_base_url"), ARK_BASE_URL)
+        ark_base_url = requested_base or ARK_BASE_URL
 
         messages = [{"role": "system", "content": SYSTEM_PROMPT}]
         for message in incoming:
@@ -180,6 +182,18 @@ class Handler(SimpleHTTPRequestHandler):
                 self.write_sse({"error": "server ARK_API_KEY is not set"})
                 self.finish_sse()
                 return
+
+            if requested_base:
+                # 自定义网关必须自带 Key：否则服务端 Key 会被发到请求方指定的地址。
+                if not requested_key and ARK_API_KEY:
+                    self.write_sse({"error": "使用自定义网关时必须同时提供 API Key"})
+                    self.finish_sse()
+                    return
+                parsed = urlparse(requested_base)
+                if parsed.scheme not in ("http", "https") or not parsed.netloc:
+                    self.write_sse({"error": "网关地址必须是 http(s) URL"})
+                    self.finish_sse()
+                    return
 
             body = json.dumps(
                 {"model": model, "messages": messages, "stream": True},

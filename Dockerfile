@@ -5,12 +5,13 @@ FROM node:22-bookworm-slim AS frontend-builder
 WORKDIR /app/frontend
 
 # 先装依赖，利用层缓存
-COPY frontend/package.json frontend/package-lock.json ./
-RUN npm ci --no-audit --no-fund
+RUN npm install -g pnpm@9
+COPY frontend/package.json frontend/pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile
 
 # 再复制源码并构建
 COPY frontend/ ./
-RUN npm run build
+RUN pnpm run build
 
 # ---------- 2. 后端构建 ----------
 FROM golang:1.25-alpine AS backend-builder
@@ -34,6 +35,7 @@ WORKDIR /app
 COPY --from=frontend-builder /app/frontend/dist /app/frontend/dist
 COPY --from=backend-builder /app/backend/dafeiyu-ai-chat /app/dafeiyu-ai-chat
 # 开源声明随静态目录一起发布，满足 Apache-2.0 的声明留存要求
+COPY LICENSE /app/frontend/dist/LICENSE
 COPY THIRD_PARTY_NOTICES.md /app/frontend/dist/THIRD_PARTY_NOTICES.md
 COPY licenses /app/frontend/dist/licenses
 RUN chmod -R a+rX /app/frontend/dist

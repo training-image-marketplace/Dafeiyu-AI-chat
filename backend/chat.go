@@ -8,6 +8,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"net/url"
 	"strings"
 )
 
@@ -23,6 +24,11 @@ type chatRequest struct {
 	APIKey     string `json:"api_key"`
 	Model      string `json:"model"`
 	ArkBaseURL string `json:"ark_base_url"`
+}
+
+func validBaseURL(raw string) bool {
+	u, err := url.Parse(raw)
+	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""
 }
 
 func setCORS(w http.ResponseWriter, r *http.Request, cfg *Config) {
@@ -98,8 +104,10 @@ func handleChat(cfg *Config, w http.ResponseWriter, r *http.Request) {
 
 	// 运行时配置：优先采用页面设置，未填则回退到服务端环境变量默认值。
 	apiKey := cfg.ArkAPIKey
+	clientKey := false
 	if req.APIKey != "" {
 		apiKey = req.APIKey
+		clientKey = true
 	}
 	model := cfg.LLMEndpointID
 	if req.Model != "" {
@@ -107,6 +115,17 @@ func handleChat(cfg *Config, w http.ResponseWriter, r *http.Request) {
 	}
 	arkBaseURL := cfg.ArkBaseURL
 	if req.ArkBaseURL != "" {
+		// 自定义网关必须自带 Key：否则服务端 Key 会被发到请求方指定的地址。
+		if !clientKey && cfg.ArkAPIKey != "" {
+			writeSSE(w, flusher, map[string]string{"error": "使用自定义网关时必须同时提供 API Key"})
+			finishSSE(w, flusher)
+			return
+		}
+		if !validBaseURL(req.ArkBaseURL) {
+			writeSSE(w, flusher, map[string]string{"error": "网关地址必须是 http(s) URL"})
+			finishSSE(w, flusher)
+			return
+		}
 		arkBaseURL = req.ArkBaseURL
 	}
 
