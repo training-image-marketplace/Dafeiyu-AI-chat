@@ -1,0 +1,16 @@
+services:
+  dafeiyu-ai-chat-python:
+    build:
+      context: .
+      dockerfile: Dockerfile.python
+    image: dafeiyu-ai-chat-python:whale
+    ports:
+      - "8890:8890"
+    environment:
+      ARK_API_KEY: ${ARK_API_KEY:-}
+      # 需要 HTTPS（局域网麦克风）时取消注释，并挂载证书目录：
+      # TLS_CERT_FILE: /certs/cert.pem
+      # TLS_KEY_FILE: /certs/key.pem
+    # volumes:
+    #   - ./certs:/certs:ro
+    restart: unless-stopped
